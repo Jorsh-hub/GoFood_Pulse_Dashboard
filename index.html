@@ -1,0 +1,1298 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GoFood ITIL CSI & KPI Review Dashboard</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+          },
+          colors: {
+            gojek: {
+              DEFAULT: '#00AA13',
+              dark: '#00880D',
+              light: '#E6F7E8',
+            },
+            gofood: {
+              DEFAULT: '#EE2737',
+              dark: '#C81E2B',
+              light: '#FDE9EB',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #F4F6F8;
+      color: #111827;
+    }
+    .gauge-needle {
+      transition: transform 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+      transform-origin: 100px 100px;
+    }
+    /* Sidebar Slide-Out & Collapse Transition */
+    #sidebar {
+      transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1), transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .sidebar-collapsed .nav-label,
+    .sidebar-collapsed .brand-text,
+    .sidebar-collapsed .nav-section-title,
+    .sidebar-collapsed .footer-text,
+    .sidebar-collapsed #desktopCollapseBtn {
+      display: none;
+    }
+    .sidebar-collapsed .nav-btn {
+      justify-content: center;
+      padding-left: 0.75rem;
+      padding-right: 0.75rem;
+    }
+    .sidebar-collapsed .brand-wrapper {
+      justify-content: center;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F1F5F9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+  </style>
+</head>
+<body class="antialiased flex h-screen overflow-hidden">
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="sidebarBackdrop" onclick="toggleMobileSidebar()" class="fixed inset-0 bg-gray-900/50 z-20 hidden lg:hidden"></div>
+
+  <!-- Sidebar Navigation (Slide Out / Collapsible with Persistent Logo) -->
+  <aside id="sidebar" class="fixed inset-y-0 left-0 z-30 w-72 bg-gray-900 text-white flex flex-col transform -translate-x-full lg:translate-x-0 lg:static lg:inset-0 shrink-0 shadow-xl">
+    <!-- Brand Header + Logo Trigger -->
+    <div class="p-5 border-b border-gray-800 flex items-center justify-between brand-wrapper">
+      <button type="button" onclick="handleLogoClick()" title="Klik untuk buka/tutup sidebar" class="flex items-center gap-3 overflow-hidden text-left group focus:outline-none">
+        <div class="w-10 h-10 rounded-xl bg-gofood group-hover:scale-105 transition-transform flex items-center justify-center shadow-lg shadow-gofood/30 shrink-0">
+          <i data-lucide="utensils" class="w-5 h-5 text-white"></i>
+        </div>
+        <div class="brand-text truncate">
+          <div class="flex items-center gap-1.5">
+            <span class="font-extrabold text-lg tracking-tight text-white">GoFood</span>
+            <span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-gojek text-white">ITIL CSI</span>
+          </div>
+          <p class="text-xs text-gray-400">Real-Time Order & Tracking</p>
+        </div>
+      </button>
+
+      <!-- Close / Slide-Out Button for Desktop -->
+      <button type="button" onclick="toggleDesktopSidebar()" id="desktopCollapseBtn" title="Geser bar ke kiri" class="hidden lg:flex p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition-colors">
+        <i data-lucide="panel-left-close" class="w-5 h-5"></i>
+      </button>
+
+      <!-- Close Button for Mobile -->
+      <button type="button" onclick="toggleMobileSidebar()" class="lg:hidden p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <!-- Navigation Menu -->
+    <div class="flex-1 overflow-y-auto py-4 px-3 space-y-1.5">
+      <p class="nav-section-title px-3 text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-2">Service Lifecycle</p>
+      
+      <button type="button" onclick="switchTab('overview')" id="nav-overview" title="Dashboard Utama" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-gojek text-white shadow-md shadow-gojek/20 transition-all">
+        <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i>
+        <span class="nav-label truncate">Dashboard Utama</span>
+      </button>
+
+      <button type="button" onclick="switchTab('strategy')" id="nav-strategy" title="Service Strategy" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-gray-300 hover:bg-gray-800 hover:text-white transition-all">
+        <i data-lucide="compass" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+        <span class="nav-label truncate">Service Strategy</span>
+      </button>
+
+      <button type="button" onclick="switchTab('design')" id="nav-design" title="Service Design" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-gray-300 hover:bg-gray-800 hover:text-white transition-all">
+        <i data-lucide="cpu" class="w-4 h-4 text-sky-400 shrink-0"></i>
+        <span class="nav-label truncate">Service Design</span>
+      </button>
+
+      <button type="button" onclick="switchTab('transition')" id="nav-transition" title="Service Transition" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-gray-300 hover:bg-gray-800 hover:text-white transition-all">
+        <i data-lucide="git-pull-request" class="w-4 h-4 text-amber-400 shrink-0"></i>
+        <span class="nav-label truncate">Service Transition</span>
+      </button>
+
+      <button type="button" onclick="switchTab('operation')" id="nav-operation" title="Service Operation" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-gray-300 hover:bg-gray-800 hover:text-white transition-all">
+        <i data-lucide="activity" class="w-4 h-4 text-rose-400 shrink-0"></i>
+        <span class="nav-label truncate">Service Operation</span>
+      </button>
+
+      <button type="button" onclick="switchTab('csi')" id="nav-csi" title="Continual Service Improvement & Review" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-gray-300 hover:bg-gray-800 hover:text-white transition-all">
+        <i data-lucide="trending-up" class="w-4 h-4 text-purple-400 shrink-0"></i>
+        <span class="nav-label truncate">CSI & Customer Review</span>
+      </button>
+
+      <div class="pt-4 mt-4 border-t border-gray-800">
+        <p class="nav-section-title px-3 text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-2">Aksi Admin & Pelaporan</p>
+        <button type="button" onclick="switchTab('input')" id="nav-input" title="Kelola & Input Data KPI" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-white bg-gofood/90 hover:bg-gofood transition-all">
+          <i data-lucide="edit-3" class="w-4 h-4 shrink-0"></i>
+          <span class="nav-label truncate">Kelola & Input Data KPI</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Footer Info -->
+    <div class="p-4 border-t border-gray-800 bg-gray-950/50">
+      <div class="flex items-center gap-3 brand-wrapper">
+        <div class="w-8 h-8 rounded-full bg-gojek/20 border border-gojek flex items-center justify-center text-gojek font-bold text-xs shrink-0">
+          ADM
+        </div>
+        <div class="footer-text overflow-hidden">
+          <p class="text-xs font-semibold text-white truncate">Admin CSI • GoFood ID</p>
+          <p class="text-[11px] text-gray-400 truncate">UKDW • Sistem Informasi</p>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content Area -->
+  <div class="flex-1 flex flex-col h-screen overflow-hidden min-w-0">
+    <!-- Top Navbar -->
+    <header class="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between z-10">
+      <div class="flex items-center gap-3 min-w-0">
+        <!-- Mobile Sidebar Trigger -->
+        <button type="button" onclick="toggleMobileSidebar()" class="lg:hidden p-2 rounded-xl text-gray-600 hover:bg-gray-100 border border-gray-200 shrink-0">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+
+        <div class="min-w-0">
+          <h1 id="pageTitle" class="text-lg sm:text-xl font-bold text-gray-900 truncate">Dashboard Utama & Ringkasan KPI</h1>
+          <p id="pageSubtitle" class="text-xs text-gray-500 truncate">Optimalisasi Layanan Pemesanan GoFood Berbasis Pelacakan Real-Time (ITIL Lifecycle)</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3 shrink-0">
+        <span class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-gojek-light text-gojek-dark">
+          <span class="w-2 h-2 rounded-full bg-gojek animate-pulse"></span>
+          SLA Target: 99.9%
+        </span>
+        <button type="button" onclick="switchTab('input')" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-gofood hover:bg-gofood-dark text-white shadow-sm transition-all">
+          <i data-lucide="sliders" class="w-3.5 h-3.5"></i>
+          <span>Kelola KPI Admin</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Scrollable Main Workspace -->
+    <main class="flex-1 overflow-y-auto p-6 space-y-6">
+
+      <!-- Toast Notification -->
+      <div id="toast" class="fixed bottom-5 right-5 z-50 hidden transform transition-all duration-300">
+        <div class="bg-gray-900 text-white px-4 py-3 rounded-xl shadow-xl border border-gray-700 flex items-center gap-3">
+          <div class="w-7 h-7 rounded-full bg-gojek flex items-center justify-center">
+            <i data-lucide="check" class="w-4 h-4 text-white"></i>
+          </div>
+          <div>
+            <p class="text-xs font-bold" id="toastTitle">Data Diperbarui!</p>
+            <p class="text-[11px] text-gray-300" id="toastMessage">Perubahan telah diterapkan.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 1: DASHBOARD UTAMA -->
+      <section id="tab-overview" class="tab-section space-y-6">
+        
+        <!-- Top Quick Stat Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+          <div class="bg-white p-5 rounded-2xl border border-gray-200/80 shadow-sm flex items-center justify-between">
+            <div>
+              <p class="text-xs font-semibold text-gray-500">System Availability</p>
+              <h3 id="stat-uptime" class="text-2xl font-extrabold text-gray-900 mt-1">99.92%</h3>
+              <span class="inline-block mt-1 text-[11px] font-semibold text-gojek">Target: ≥ 99.9%</span>
+            </div>
+            <div class="w-12 h-12 rounded-2xl bg-gojek-light text-gojek flex items-center justify-center">
+              <i data-lucide="server" class="w-6 h-6"></i>
+            </div>
+          </div>
+
+          <div class="bg-white p-5 rounded-2xl border border-gray-200/80 shadow-sm flex items-center justify-between">
+            <div>
+              <p class="text-xs font-semibold text-gray-500">Order Placement Latency</p>
+              <h3 id="stat-response" class="text-2xl font-extrabold text-gray-900 mt-1">1.8s</h3>
+              <span class="inline-block mt-1 text-[11px] font-semibold text-gojek">Target: &lt; 3.0 detik</span>
+            </div>
+            <div class="w-12 h-12 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center">
+              <i data-lucide="zap" class="w-6 h-6"></i>
+            </div>
+          </div>
+
+          <div class="bg-white p-5 rounded-2xl border border-gray-200/80 shadow-sm flex items-center justify-between">
+            <div>
+              <p class="text-xs font-semibold text-gray-500">ETA Accuracy Rate</p>
+              <h3 id="stat-eta" class="text-2xl font-extrabold text-gray-900 mt-1">94.2%</h3>
+              <span class="inline-block mt-1 text-[11px] font-semibold text-gojek">Target: ≥ 92% (±5 mnt)</span>
+            </div>
+            <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
+              <i data-lucide="map-pin" class="w-6 h-6"></i>
+            </div>
+          </div>
+
+          <div class="bg-white p-5 rounded-2xl border border-gray-200/80 shadow-sm flex items-center justify-between">
+            <div>
+              <p class="text-xs font-semibold text-gray-500">Rating Customer (CSAT)</p>
+              <h3 id="stat-csat" class="text-2xl font-extrabold text-gray-900 mt-1">4.78 / 5.0</h3>
+              <span id="stat-review-count" class="inline-block mt-1 text-[11px] font-semibold text-gofood">Dari 1.250 review</span>
+            </div>
+            <div class="w-12 h-12 rounded-2xl bg-gofood-light text-gofood flex items-center justify-center">
+              <i data-lucide="star" class="w-6 h-6"></i>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 1: Speedometer Gauges -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Speedometer 1: System Availability -->
+          <div class="bg-white p-6 rounded-2xl border border-gray-200/80 shadow-sm flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div>
+                <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md bg-gojek-light text-gojek-dark">Service Design • Gauge</span>
+                <h3 class="text-base font-bold text-gray-900 mt-2">GoFood System Availability (Uptime)</h3>
+                <p class="text-xs text-gray-500">Ketersediaan layanan pemesanan & pelacakan real-time</p>
+              </div>
+              <button type="button" onclick="openQuickUpdate('uptime')" class="text-xs font-semibold text-gojek hover:underline">Edit Nilai</button>
+            </div>
+
+            <div class="flex flex-col items-center my-4">
+              <svg viewBox="0 0 200 115" class="w-64 h-36 overflow-visible">
+                <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="#E5E7EB" stroke-width="18" stroke-linecap="round" />
+                <path d="M 20 100 A 80 80 0 0 1 100 20" fill="none" stroke="#EE2737" stroke-width="18" stroke-linecap="round" opacity="0.85" />
+                <path d="M 100 20 A 80 80 0 0 1 164.7 53" fill="none" stroke="#F59E0B" stroke-width="18" opacity="0.9" />
+                <path d="M 164.7 53 A 80 80 0 0 1 180 100" fill="none" stroke="#00AA13" stroke-width="18" stroke-linecap="round" />
+                <g id="needle-uptime" class="gauge-needle" style="transform: rotate(84deg);">
+                  <polygon points="96,100 100,26 104,100" fill="#111827" />
+                  <circle cx="100" cy="100" r="8" fill="#111827" />
+                  <circle cx="100" cy="100" r="3" fill="#00AA13" />
+                </g>
+              </svg>
+              <div class="text-center -mt-2">
+                <span id="gauge-val-uptime" class="text-3xl font-extrabold text-gray-900">99.92%</span>
+                <p id="gauge-status-uptime" class="text-xs font-semibold text-gojek mt-0.5">Zona Optimal (Target ≥ 99.9%)</p>
+              </div>
+            </div>
+
+            <div class="flex justify-between text-[11px] text-gray-400 border-t border-gray-100 pt-3">
+              <span>Kritis: &lt; 98.5%</span>
+              <span>Peringatan: 98.5% - 99.8%</span>
+              <span class="text-gojek font-semibold">Optimal: ≥ 99.9%</span>
+            </div>
+          </div>
+
+          <!-- Speedometer 2: Server Peak Hour Utilization -->
+          <div class="bg-white p-6 rounded-2xl border border-gray-200/80 shadow-sm flex flex-col justify-between">
+            <div class="flex items-start justify-between">
+              <div>
+                <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md bg-gofood-light text-gofood-dark">Capacity Mgmt • Gauge</span>
+                <h3 class="text-base font-bold text-gray-900 mt-2">Utilisasi Server Peak Hour (Lunch / Dinner)</h3>
+                <p class="text-xs text-gray-500">Beban pemrosesan ribuan order/jam & telemetry GPS</p>
+              </div>
+              <button type="button" onclick="openQuickUpdate('cpu')" class="text-xs font-semibold text-gojek hover:underline">Edit Nilai</button>
+            </div>
+
+            <div class="flex flex-col items-center my-4">
+              <svg viewBox="0 0 200 115" class="w-64 h-36 overflow-visible">
+                <path d="M 20 100 A 80 80 0 0 1 147 35.3" fill="none" stroke="#00AA13" stroke-width="18" stroke-linecap="round" />
+                <path d="M 147 35.3 A 80 80 0 0 1 171.3 63.8" fill="none" stroke="#F59E0B" stroke-width="18" />
+                <path d="M 171.3 63.8 A 80 80 0 0 1 180 100" fill="none" stroke="#EE2737" stroke-width="18" stroke-linecap="round" />
+                <g id="needle-cpu" class="gauge-needle" style="transform: rotate(21.6deg);">
+                  <polygon points="96,100 100,26 104,100" fill="#111827" />
+                  <circle cx="100" cy="100" r="8" fill="#111827" />
+                  <circle cx="100" cy="100" r="3" fill="#EE2737" />
+                </g>
+              </svg>
+              <div class="text-center -mt-2">
+                <span id="gauge-val-cpu" class="text-3xl font-extrabold text-gray-900">62%</span>
+                <p id="gauge-status-cpu" class="text-xs font-semibold text-gojek mt-0.5">Kapasitas Aman (Target &lt; 70%)</p>
+              </div>
+            </div>
+
+            <div class="flex justify-between text-[11px] text-gray-400 border-t border-gray-100 pt-3">
+              <span class="text-gojek font-semibold">Aman: &lt; 70%</span>
+              <span>Waspada: 70% - 85%</span>
+              <span class="text-gofood font-semibold">Overload: &gt; 85%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 2: Line Chart & Customer Star Breakdown + Donut -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Line Chart -->
+          <div class="lg:col-span-2 bg-white p-6 rounded-2xl border border-gray-200/80 shadow-sm">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md bg-sky-50 text-sky-700">Service Operation • Trend Line</span>
+                <h3 class="text-base font-bold text-gray-900 mt-1.5">Tren Order Placement Latency & Status Mismatch</h3>
+                <p class="text-xs text-gray-500">Evaluasi kecepatan penempatan order & penurunan ketidaksesuaian status</p>
+              </div>
+            </div>
+            <div class="h-64">
+              <canvas id="trendChart"></canvas>
+            </div>
+          </div>
+
+          <!-- Customer Star Breakdown & Order Donut -->
+          <div class="bg-white p-6 rounded-2xl border border-gray-200/80 shadow-sm flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md bg-purple-50 text-purple-700">Customer Reviews • CSAT</span>
+                <button type="button" onclick="switchTab('csi')" class="text-xs font-semibold text-gofood hover:underline">Lihat Feed Ulasan</button>
+              </div>
+              <h3 class="text-base font-bold text-gray-900 mt-1.5">Distribusi Bintang Pelanggan</h3>
+              <p class="text-xs text-gray-500">Agregasi ulasan pemesanan & pengantaran GoFood</p>
+            </div>
+
+            <!-- Star Breakdown Bars (5 down to 1) -->
+            <div id="starBreakdownBars" class="space-y-2 my-4"></div>
+
+            <!-- Donut Chart: ETA Accuracy -->
+            <div class="flex items-center gap-4 pt-3 border-t border-gray-100">
+              <div class="w-20 h-20 relative shrink-0">
+                <canvas id="orderDonutChart"></canvas>
+              </div>
+              <div class="space-y-0.5">
+                <p class="text-xs font-bold text-gray-900">ETA Accuracy Rate</p>
+                <p id="donut-order-val" class="text-xl font-extrabold text-gojek">94.2%</p>
+                <p class="text-[11px] text-gray-500">Target SLA: ≥ 92% (±5 mnt).</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 3: Bar Chart Perbandingan Antar Tahapan ITIL -->
+        <div class="bg-white p-6 rounded-2xl border border-gray-200/80 shadow-sm">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700">Service Reporting • Benchmark Bar</span>
+              <h3 class="text-base font-bold text-gray-900 mt-1.5">Pencapaian Target KPI Lintas Siklus ITIL GoFood (%)</h3>
+              <p class="text-xs text-gray-500">Arahkan kursor ke batang untuk melihat rincian metrik & satuan penuh</p>
+            </div>
+          </div>
+          <div class="h-64 pb-2">
+            <canvas id="itilBarChart"></canvas>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- TAB 2: DETAIL KATEGORI KPI -->
+      <section id="tab-category" class="tab-section hidden space-y-6">
+        <div class="bg-white p-6 rounded-2xl border border-gray-200/80 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <span id="catBadge" class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md bg-gojek-light text-gojek-dark">ITIL Stage</span>
+            <h2 id="catHeading" class="text-lg font-bold text-gray-900 mt-1.5">Detail KPI Tahapan</h2>
+            <p id="catDescription" class="text-xs text-gray-500">Pengelompokan proses ITIL, grafik batang capaian, dan indikator kinerja GoFood.</p>
+          </div>
+          <button type="button" onclick="switchTab('input')" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-gojek hover:bg-gojek-dark text-white transition-all shrink-0">
+            <i data-lucide="edit-3" class="w-4 h-4"></i>
+            <span>Kelola / Update KPI</span>
+          </button>
+        </div>
+
+        <!-- Pengelompokkan Proses ITIL -->
+        <div class="bg-white p-5 rounded-2xl border border-gray-200/80 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-gray-500">Kelompok Proses pada Tahapan Ini (Filter Grafik & Kartu)</span>
+            <span id="processCountInfo" class="text-xs font-semibold text-gojek"></span>
+          </div>
+          <div id="processFilterPills" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <!-- Grafik Bar Khusus untuk Tahapan ITIL / Proses yang Dipilih -->
+        <div class="bg-white p-6 rounded-2xl border border-gray-200/80 shadow-sm">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md bg-sky-50 text-sky-700">Visualisasi Grafik Tahapan</span>
+              <h3 id="stageChartTitle" class="text-base font-bold text-gray-900 mt-1">Perbandingan Target SLA vs Capaian Aktual</h3>
+              <p id="stageChartSubtitle" class="text-xs text-gray-500">Label bawah diringkas agar lurus horizontal; arahkan kursor ke batang untuk detail lengkap</p>
+            </div>
+          </div>
+          <div class="h-64 pb-2">
+            <canvas id="stageBarChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Kartu Detail Setiap Indikator KPI -->
+        <div id="categoryKpiGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+
+        <!-- Feed Ulasan Pelanggan -->
+        <div id="customerReviewPanel" class="hidden bg-white p-6 rounded-2xl border border-gray-200/80 shadow-sm space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-gray-100">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded bg-gofood-light text-gofood-dark">Voice of Customer</span>
+                <span id="liveCsatPill" class="text-xs font-extrabold px-2.5 py-0.5 rounded bg-gojek-light text-gojek-dark">Rata-rata: 4.78 / 5.0 (1.250 Ulasan)</span>
+              </div>
+              <h3 class="text-base font-bold text-gray-900 mt-1.5">Feed Ulasan & Bintang Customer GoFood</h3>
+              <p class="text-xs text-gray-500">Ulasan pelanggan terkait ETA, status pesanan, kualitas resto, dan bantuan aplikasi</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" onclick="filterReviews('all')" id="revFilter-all" class="rev-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-gray-900 text-white transition-all">Semua</button>
+              <button type="button" onclick="filterReviews(5)" id="revFilter-5" class="rev-filter-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200 transition-all">5★</button>
+              <button type="button" onclick="filterReviews(4)" id="revFilter-4" class="rev-filter-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200 transition-all">4★</button>
+              <button type="button" onclick="filterReviews(3)" id="revFilter-3" class="rev-filter-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200 transition-all">≤ 3★</button>
+            </div>
+          </div>
+
+          <div id="customerReviewList" class="grid grid-cols-1 md:grid-cols-2 gap-4 max-h-[460px] overflow-y-auto pr-1"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: KELOLA / INPUT DATA KPI ADMIN & LOG REPORTING -->
+      <section id="tab-input" class="tab-section hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-5 bg-white p-6 rounded-2xl border border-gray-200/80 shadow-sm">
+            <div class="flex items-center justify-between pb-4 border-b border-gray-100">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-gofood-light text-gofood flex items-center justify-center">
+                  <i data-lucide="clipboard-check" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h2 id="formModeTitle" class="text-base font-bold text-gray-900">Form Penangkapan Data KPI Admin</h2>
+                  <p class="text-xs text-gray-500">Input pengukuran baru atau edit catatan evaluasi log</p>
+                </div>
+              </div>
+              <button type="button" id="cancelEditBtn" onclick="resetFormToNew()" class="hidden text-xs font-bold text-gray-500 hover:text-gray-800 px-2.5 py-1 rounded-lg bg-gray-100">
+                Batal Edit
+              </button>
+            </div>
+
+            <form id="kpiForm" onsubmit="handleKpiSubmit(event)" class="mt-5 space-y-4">
+              <input type="hidden" id="editingLogIndex" value="-1" />
+
+              <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1.5">1. Pilih Tahapan Siklus ITIL</label>
+                <select id="inputStage" onchange="populateMetricOptions()" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:ring-2 focus:ring-gojek focus:border-gojek outline-none bg-white">
+                  <option value="strategy">Service Strategy</option>
+                  <option value="design">Service Design</option>
+                  <option value="transition">Service Transition</option>
+                  <option value="operation">Service Operation</option>
+                  <option value="csi">Continual Service Improvement (CSI)</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1.5">2. Pilih Indikator KPI</label>
+                <select id="inputMetric" onchange="updateMetricHint()" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:ring-2 focus:ring-gojek focus:border-gojek outline-none bg-white">
+                </select>
+                <p id="metricTargetHint" class="text-[11px] text-gojek font-semibold mt-1.5">Target SLA: -</p>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-bold text-gray-700 mb-1.5">3. Nilai Aktual</label>
+                  <input type="number" step="0.01" id="inputValue" required class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:ring-2 focus:ring-gojek focus:border-gojek outline-none" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-gray-700 mb-1.5">4. Periode Laporan</label>
+                  <select id="inputPeriod" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:ring-2 focus:ring-gojek focus:border-gojek outline-none bg-white">
+                    <option value="Operational (Harian)">Operational (Harian)</option>
+                    <option value="Tactical (Bulanan)" selected>Tactical (Bulanan)</option>
+                    <option value="Strategic (Kuartalan)">Strategic (Kuartalan)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-gray-700 mb-1.5">5. Catatan Evaluasi / Tindak Lanjut CSI</label>
+                <textarea id="inputNotes" rows="3" placeholder="Catatan hasil review atau koreksi data oleh admin..." class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm focus:ring-2 focus:ring-gojek focus:border-gojek outline-none"></textarea>
+              </div>
+
+              <button type="submit" id="submitKpiBtn" class="w-full py-3 rounded-xl bg-gojek hover:bg-gojek-dark text-white font-bold text-sm shadow-md shadow-gojek/20 transition-all flex items-center justify-center gap-2">
+                <i data-lucide="save" class="w-4 h-4"></i>
+                <span>Simpan & Perbarui Visualisasi KPI</span>
+              </button>
+            </form>
+          </div>
+
+          <div class="lg:col-span-7 bg-white p-6 rounded-2xl border border-gray-200/80 shadow-sm flex flex-col">
+            <div class="flex items-center justify-between pb-4 border-b border-gray-100">
+              <div>
+                <span class="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-gray-100 text-gray-700">Service Reporting • Admin Control</span>
+                <h2 class="text-base font-bold text-gray-900 mt-1">Log Pengukuran & Evaluasi KPI GoFood</h2>
+              </div>
+              <span id="logCountBadge" class="text-xs font-bold px-3 py-1 rounded-full bg-gojek-light text-gojek-dark">4 Rekaman</span>
+            </div>
+
+            <div class="overflow-x-auto mt-4 flex-1">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-gray-200 text-[11px] font-bold uppercase text-gray-500">
+                    <th class="py-3 px-2.5">Tahapan & KPI</th>
+                    <th class="py-3 px-2.5">Target</th>
+                    <th class="py-3 px-2.5">Aktual</th>
+                    <th class="py-3 px-2.5">Status</th>
+                    <th class="py-3 px-2.5">Catatan</th>
+                    <th class="py-3 px-2.5 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="reportingTableBody" class="divide-y divide-gray-100 text-xs">
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    lucide.createIcons();
+
+    // Master KPI Data (dengan label batang ringkas agar lurus horizontal & rapi)
+    const kpiData = [
+      // === 1. SERVICE STRATEGY ===
+      { id: 'retention', stage: 'strategy', stageName: 'Service Strategy', process: 'Business Relationship Mgmt', shortLabel: 'Retention', name: 'Customer Retention Rate (Repeat 30 Hari)', targetText: '≥ 65%', targetVal: 65, actual: 68.5, unit: '%', higherIsBetter: true, desc: 'Persentase pelanggan aktif yang melakukan pemesanan ulang dalam 30 hari.' },
+      { id: 'nps', stage: 'strategy', stageName: 'Service Strategy', process: 'Strategy Generation', shortLabel: 'NPS', name: 'Net Promoter Score (NPS)', targetText: '≥ 50', targetVal: 50, actual: 56, unit: ' pts', higherIsBetter: true, desc: 'Kesediaan pelanggan merekomendasikan GoFood (% Promoters - % Detractors).' },
+      { id: 'demand_fulfill', stage: 'strategy', stageName: 'Service Strategy', process: 'Demand Management', shortLabel: 'Peak Demand', name: 'Peak Demand Fulfillment Rate', targetText: '≥ 95%', targetVal: 95, actual: 96.2, unit: '%', higherIsBetter: true, desc: 'Kesiapan pemenuhan lonjakan pesanan makan siang/malam & cuaca hujan.' },
+      { id: 'portfolio_val', stage: 'strategy', stageName: 'Service Strategy', process: 'Service Portfolio Mgmt', shortLabel: 'Live Track', name: 'Active Real-Time Tracking Adoption', targetText: '≥ 90%', targetVal: 90, actual: 94.8, unit: '%', higherIsBetter: true, desc: 'Adopsi fitur pelacakan status & peta real-time pada pesanan aktif.' },
+      { id: 'financial_eff', stage: 'strategy', stageName: 'Service Strategy', process: 'Financial Management', shortLabel: 'Cost Eff.', name: 'Dispatch & Alert Cost Efficiency', targetText: '≥ 85%', targetVal: 85, actual: 89.4, unit: '%', higherIsBetter: true, desc: 'Efisiensi biaya operasional dispatching & notifikasi otomatis per pesanan.' },
+
+      // === 2. SERVICE DESIGN ===
+      { id: 'uptime', stage: 'design', stageName: 'Service Design', process: 'Service Level Mgmt (SLM)', shortLabel: 'Uptime', name: 'System Availability (Uptime)', targetText: '≥ 99.9%', targetVal: 99.9, actual: 99.92, unit: '%', higherIsBetter: true, desc: 'Ketersediaan sistem pemesanan & pelacakan real-time tanpa gangguan.' },
+      { id: 'latency', stage: 'design', stageName: 'Service Design', process: 'Service Level Mgmt (SLM)', shortLabel: 'Latency', name: 'Order Placement Latency', targetText: '< 3.0s', targetVal: 3.0, actual: 1.8, unit: 's', higherIsBetter: false, desc: 'Waktu dari klik "Pesan" hingga pesanan masuk ke sistem restoran.' },
+      { id: 'merchant_acc', stage: 'design', stageName: 'Service Design', process: 'Service Level Mgmt (SLM)', shortLabel: 'Resto Acc.', name: 'Merchant Acceptance Time', targetText: '≤ 90s', targetVal: 90, actual: 54, unit: 's', higherIsBetter: false, desc: 'Waktu rata-rata mitra resto (GoBiz) merespons & mengonfirmasi order.' },
+      { id: 'eta_acc', stage: 'design', stageName: 'Service Design', process: 'Service Level Mgmt (SLM)', shortLabel: 'ETA Acc.', name: 'ETA Accuracy Rate (±5 mnt)', targetText: '≥ 92%', targetVal: 92, actual: 94.2, unit: '%', higherIsBetter: true, desc: 'Ketepatan waktu tiba pesanan sesuai estimasi dinamis (toleransi ±5 menit).' },
+      { id: 'catalog_sync', stage: 'design', stageName: 'Service Design', process: 'Service Catalog Mgmt', shortLabel: 'Stok GoBiz', name: 'Akurasi Stok Menu GoBiz Real-Time', targetText: '≥ 98%', targetVal: 98, actual: 98.7, unit: '%', higherIsBetter: true, desc: 'Sinkronisasi stok menu dapur resto ke aplikasi pelanggan agar tidak batal.' },
+      { id: 'cpu', stage: 'design', stageName: 'Service Design', process: 'Capacity Management', shortLabel: 'CPU Peak', name: 'Utilisasi Server Peak Hour', targetText: '< 70%', targetVal: 70, actual: 62, unit: '%', higherIsBetter: false, desc: 'Beban kapasitas server saat lonjakan pesanan jam makan siang/malam.' },
+      { id: 'recovery_time', stage: 'design', stageName: 'Service Design', process: 'Availability & Continuity', shortLabel: 'Recovery', name: 'Failover & Recovery Time', targetText: '≤ 5.0 mnt', targetVal: 5.0, actual: 3.2, unit: ' mnt', higherIsBetter: false, desc: 'Pemulihan sistem cloud redundancy & auto-scaling saat terjadi gangguan.' },
+      { id: 'supplier_sla', stage: 'design', stageName: 'Service Design', process: 'Supplier & Security Mgmt', shortLabel: 'Maps & Mask', name: 'Maps API & Number Masking SLA', targetText: '≥ 99.8%', targetVal: 99.8, actual: 99.85, unit: '%', higherIsBetter: true, desc: 'Keandalan layanan peta/rute vendor, OTP, dan penyamaran nomor HP.' },
+
+      // === 3. SERVICE TRANSITION ===
+      { id: 'change_success', stage: 'transition', stageName: 'Service Transition', process: 'Change & Release Mgmt', shortLabel: 'Rilis Aman', name: 'Change & Release Success Rate', targetText: '≥ 95%', targetVal: 95, actual: 97.6, unit: '%', higherIsBetter: true, desc: 'Persentase rilis pembaruan fitur pelacakan & sinkronisasi tanpa rollback.' },
+      { id: 'gps_freq', stage: 'transition', stageName: 'Service Transition', process: 'Service Validation & Testing', shortLabel: 'GPS 3–5d', name: 'GPS Refresh Frequency Compliance', targetText: '≥ 96%', targetVal: 96, actual: 98.1, unit: '%', higherIsBetter: true, desc: 'Kesesuaian pembaruan posisi GPS pengemudi setiap 3–5 detik saat validasi.' },
+      { id: 'cmdb_acc', stage: 'transition', stageName: 'Service Transition', process: 'Asset & Configuration Mgmt', shortLabel: 'Config API', name: 'Akurasi Konfigurasi Service & API', targetText: '≥ 98%', targetVal: 98, actual: 98.5, unit: '%', higherIsBetter: true, desc: 'Akurasi konfigurasi endpoint GoBiz, GoPartner, dan layanan notifikasi.' },
+      { id: 'knowledge_ready', stage: 'transition', stageName: 'Service Transition', process: 'Knowledge & Transition Support', shortLabel: 'Runbook', name: 'Kesiapan Runbook & On-Call Support', targetText: '≥ 95%', targetVal: 95, actual: 97.0, unit: '%', higherIsBetter: true, desc: 'Kelengkapan dokumentasi runbook insiden & kesiapan tim on-call saat rilis.' },
+
+      // === 4. SERVICE OPERATION ===
+      { id: 'alert_time', stage: 'operation', stageName: 'Service Operation', process: 'Event Management', shortLabel: 'Delay Alert', name: 'Automated Delay Alert Delivery', targetText: '≤ 60s', targetVal: 60, actual: 28, unit: 's', higherIsBetter: false, desc: 'Waktu pengiriman notifikasi otomatis setelah anomali/keterlambatan terdeteksi.' },
+      { id: 'cancel_delay', stage: 'operation', stageName: 'Service Operation', process: 'Incident Management', shortLabel: 'Batal Delay', name: 'Order Cancellation Rate (Delay)', targetText: '< 1.0%', targetVal: 1.0, actual: 0.58, unit: '%', higherIsBetter: false, desc: 'Pesanan dibatalkan pengguna akibat keterlambatan tanpa info jelas.' },
+      { id: 'status_mismatch', stage: 'operation', stageName: 'Service Operation', process: 'Problem Management', shortLabel: 'Mismatch', name: 'Status Mismatch Rate', targetText: '< 1.5%', targetVal: 1.5, actual: 0.85, unit: '%', higherIsBetter: false, desc: 'Ketidaksesuaian antara status di aplikasi dan kondisi nyata di lapangan.' },
+      { id: 'complaint_1k', stage: 'operation', stageName: 'Service Operation', process: 'Service Desk & Request', shortLabel: 'Komplain/1k', name: 'Complaint Rate per 1k Orders', targetText: '< 5.0', targetVal: 5.0, actual: 3.1, unit: ' /1k', higherIsBetter: false, desc: 'Tiket keluhan keterlambatan & status per 1.000 pesanan sukses.' },
+      { id: 'fcr_rate', stage: 'operation', stageName: 'Service Operation', process: 'Service Desk & Request', shortLabel: 'FCR Chat', name: 'First Contact Resolution (FCR)', targetText: '≥ 85%', targetVal: 85, actual: 88.4, unit: '%', higherIsBetter: true, desc: 'Keluhan tuntas diselesaikan oleh CS/bot pada interaksi pertama.' },
+      { id: 'ops_health', stage: 'operation', stageName: 'Service Operation', process: 'Application & IT Operation', shortLabel: 'Ops Health', name: 'Real-Time Dispatch & Telemetry Health', targetText: '≥ 99%', targetVal: 99, actual: 99.4, unit: '%', higherIsBetter: true, desc: 'Kelancaran operasional aplikasi pelanggan, GoBiz, GoPartner & telemetri.' },
+
+      // === 5. CONTINUAL SERVICE IMPROVEMENT (CSI) ===
+      { id: 'csat', stage: 'csi', stageName: 'CSI & Pelanggan', process: 'Service Reporting', shortLabel: 'CSAT', name: 'Customer Satisfaction (CSAT)', targetText: '≥ 4.6 / 5.0', targetVal: 4.6, actual: 4.78, unit: ' / 5.0', higherIsBetter: true, desc: 'Rata-rata rating bintang ulasan pelanggan (target ≥90% bintang 4 & 5).' },
+      { id: 'ces_score', stage: 'csi', stageName: 'CSI & Pelanggan', process: 'Service Reporting', shortLabel: 'CES', name: 'Customer Effort Score (CES)', targetText: '≥ 6.0 / 7.0', targetVal: 6.0, actual: 6.4, unit: ' / 7.0', higherIsBetter: true, desc: 'Kemudahan navigasi & pemesanan (skala 1–7) dari pilih menu ke checkout.' },
+      { id: 'csi_action', stage: 'csi', stageName: 'CSI & Pelanggan', process: 'Service Improvement', shortLabel: 'Aksi CSI', name: 'Realisasi Rencana Perbaikan CSI', targetText: '≥ 90%', targetVal: 90, actual: 93.5, unit: '%', higherIsBetter: true, desc: 'Persentase tindak lanjut PDCA yang terealisasi untuk menekan delay & komplain.' },
+      { id: 'review_mgmt', stage: 'csi', stageName: 'CSI & Pelanggan', process: 'Service Management', shortLabel: 'Tinjau Ulasan', name: 'SLA Tinjauan Umpan Balik Pelanggan', targetText: '≥ 95%', targetVal: 95, actual: 96.8, unit: '%', higherIsBetter: true, desc: 'Ketepatan tim CSI meninjau dan merespons pola keluhan/ulasan pelanggan.' }
+    ];
+
+    // Star Counts Aggregate
+    const starCounts = { 5: 1030, 4: 170, 3: 32, 2: 11, 1: 7 };
+
+    // Rich Customer Review Feed
+    const customerReviews = [
+      { customer: 'Nadia Kusuma', orderMenu: 'Ayam Geprek Bensu • Yogyakarta', stars: 5, aspect: 'Pelacakan GPS & ETA', comment: 'Posisi driver update tiap beberapa detik di peta dan tiba sesuai estimasi waktu!', time: '8 mnt lalu' },
+      { customer: 'Dimas Aditya', orderMenu: 'Kopi Kenangan • Sleman', stars: 5, aspect: 'Kecepatan Order', comment: 'Klik pesan langsung masuk ke resto, proses cepat banget walau jam makan siang.', time: '21 mnt lalu' },
+      { customer: 'Siti Rahmawati', orderMenu: 'Mie Ayam Tumini • Bantul', stars: 4, aspect: 'Sinkronisasi Stok GoBiz', comment: 'Makanan enak dan porsi pas, cuma opsi ekstra pangsit tadi sempat terlambat update stok.', time: '45 mnt lalu' },
+      { customer: 'Bima Sakti', orderMenu: 'Sate Klathak Pak Pong', stars: 5, aspect: 'In-App Support (FCR)', comment: 'Bantuan dalam aplikasi langsung beres di chat pertama tanpa perlu oper-oper tiket.', time: '1 jam lalu' },
+      { customer: 'Aulia Putri', orderMenu: 'Seblak Prasmanan Teh Neng', stars: 5, aspect: 'Notifikasi Proaktif', comment: 'Saat antrean resto agak padat, aplikasi langsung kasih info estimasi baru secara jelas.', time: '2 jam lalu' },
+      { customer: 'Reza Mahendra', orderMenu: 'Nasi Goreng Kambing Kebon Sirih', stars: 3, aspect: 'Status Pesanan', comment: 'Sempat ada jeda singkat antara status masak di dapur dan penjemputan driver.', time: '3 jam lalu' },
+      { customer: 'Clara Wijaya', orderMenu: 'Chatime • Mall Malioboro', stars: 5, aspect: 'Pelacakan GPS & ETA', comment: 'Estimasi waktu tiba sangat konsisten dan tidak bikin cemas menunggu.', time: '4 jam lalu' },
+      { customer: 'Fajar Nugroho', orderMenu: 'Bakmi Jawa Mbah Gito', stars: 4, aspect: 'Kecepatan Order', comment: 'Checkout lancar dan status tiap tahap pemesanan mudah dipantau.', time: '5 jam lalu' },
+      { customer: 'Intan Permata', orderMenu: 'HokBen • Seturan', stars: 5, aspect: 'Sinkronisasi Stok GoBiz', comment: 'Semua menu yang tampil di aplikasi tersedia lengkap dan dikemas rapi.', time: '6 jam lalu' },
+      { customer: 'Kevin Sanjaya', orderMenu: 'Martabak Pecenongan 78', stars: 2, aspect: 'Notifikasi Proaktif', comment: 'Keterlambatan karena hujan baru terdeteksi agak terlambat dari perkiraan awal.', time: '8 jam lalu' }
+    ];
+
+    // Reporting Logs
+    let reportingLogs = [
+      { metricId: 'uptime', stage: 'Service Design', kpiName: 'System Availability (Uptime)', target: '≥ 99.9%', rawVal: 99.92, actual: '99.92%', passed: true, period: 'Tactical (Bulanan)', notes: 'Cloud redundancy & auto-scaling menjaga ketersediaan di atas 99.9%.' },
+      { metricId: 'eta_acc', stage: 'Service Design', kpiName: 'ETA Accuracy Rate (±5 mnt)', target: '≥ 92%', rawVal: 94.2, actual: '94.2%', passed: true, period: 'Operational (Harian)', notes: 'Dynamic ETA memperhitungkan waktu memasak dapur dan lalu lintas riil.' },
+      { metricId: 'alert_time', stage: 'Service Operation', kpiName: 'Automated Delay Alert Delivery', target: '≤ 60s', rawVal: 28, actual: '28s', passed: true, period: 'Operational (Harian)', notes: 'Deteksi anomali otomatis mengirim notifikasi ke pengguna di bawah 60 detik.' },
+      { metricId: 'csat', stage: 'CSI & Pelanggan', kpiName: 'Customer Satisfaction (CSAT)', target: '≥ 4.6 / 5.0', rawVal: 4.78, actual: '4.78 / 5.0', passed: true, period: 'Strategic (Kuartalan)', notes: 'Evaluasi ulasan pelanggan mendukung perbaikan berkelanjutan (CSI).' }
+    ];
+
+    const stageMeta = {
+      strategy: { title: 'Service Strategy (Nilai Bisnis, Demand & Ekosistem)', desc: 'Menyelaraskan kapabilitas TI pelacakan real-time dengan retensi pelanggan, NPS, dan kesiapan demand.' },
+      design: { title: 'Service Design (SLM, Katalog, Kapasitas & Keandalan)', desc: 'Merancang SLA (uptime ≥99.9%, latensi <3s, konfirmasi resto ≤90s, ETA ±5 mnt), stok GoBiz, dan kapasitas.' },
+      transition: { title: 'Service Transition (Change, Validasi GPS & Konfigurasi)', desc: 'Mengontrol rilis perubahan, pengujian refresh GPS 3–5 detik, konfigurasi API, serta kesiapan runbook.' },
+      operation: { title: 'Service Operation (Event, Insiden, Problem & Service Desk)', desc: 'Deteksi keterlambatan ≤60 detik, menekan pembatalan & status mismatch, serta penyelesaian FCR ≥85%.' },
+      csi: { title: 'Continual Service Improvement & Customer Review', desc: 'Pemantauan CSAT, CES, realisasi perbaikan PDCA, serta feed ulasan dan rating bintang pelanggan.' }
+    };
+
+    let trendChartInstance = null;
+    let donutChartInstance = null;
+    let barChartInstance = null;
+    let stageBarChartInstance = null;
+    let currentStageTab = 'overview';
+    let currentProcessFilter = 'ALL';
+    let currentReviewFilter = 'all';
+    let isDesktopCollapsed = false;
+
+    function toggleDesktopSidebar() {
+      const sidebar = document.getElementById('sidebar');
+      isDesktopCollapsed = !isDesktopCollapsed;
+
+      if (isDesktopCollapsed) {
+        sidebar.classList.remove('w-72');
+        sidebar.classList.add('w-20', 'sidebar-collapsed');
+      } else {
+        sidebar.classList.remove('w-20', 'sidebar-collapsed');
+        sidebar.classList.add('w-72');
+      }
+    }
+
+    function handleLogoClick() {
+      if (isDesktopCollapsed) {
+        toggleDesktopSidebar();
+      }
+    }
+
+    function toggleMobileSidebar() {
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebarBackdrop');
+      sidebar.classList.toggle('-translate-x-full');
+      backdrop.classList.toggle('hidden');
+    }
+
+    function initCharts() {
+      const ctxTrend = document.getElementById('trendChart').getContext('2d');
+      trendChartInstance = new Chart(ctxTrend, {
+        type: 'line',
+        data: {
+          labels: ['Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov'],
+          datasets: [
+            {
+              label: 'Order Placement Latency (detik)',
+              data: [2.9, 2.6, 2.3, 2.1, 1.9, 1.8],
+              borderColor: '#00AA13',
+              backgroundColor: 'rgba(0, 170, 19, 0.1)',
+              borderWidth: 3,
+              tension: 0.35,
+              fill: true,
+              yAxisID: 'y'
+            },
+            {
+              label: 'Status Mismatch Rate (%)',
+              data: [2.4, 2.0, 1.7, 1.3, 1.0, 0.85],
+              borderColor: '#EE2737',
+              backgroundColor: 'rgba(238, 39, 55, 0.08)',
+              borderWidth: 3,
+              borderDash: [5, 5],
+              tension: 0.35,
+              fill: false,
+              yAxisID: 'y1'
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: { legend: { position: 'top', labels: { usePointStyle: true, font: { family: 'Plus Jakarta Sans', size: 11 } } } },
+          scales: {
+            x: { ticks: { maxRotation: 0, minRotation: 0, autoSkip: false }, grid: { display: false } },
+            y: { type: 'linear', position: 'left', title: { display: true, text: 'Latency (s)', font: { size: 10 } }, min: 0, max: 4 },
+            y1: { type: 'linear', position: 'right', title: { display: true, text: 'Mismatch (%)', font: { size: 10 } }, grid: { drawOnChartArea: false }, min: 0, max: 3.5 }
+          }
+        }
+      });
+
+      const ctxDonut = document.getElementById('orderDonutChart').getContext('2d');
+      donutChartInstance = new Chart(ctxDonut, {
+        type: 'doughnut',
+        data: {
+          labels: ['Akurat (±5 mnt)', 'Deviasi'],
+          datasets: [{ data: [94.2, 5.8], backgroundColor: ['#00AA13', '#FEE2E2'], borderWidth: 0, cutout: '74%' }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+      });
+
+      const ctxBar = document.getElementById('itilBarChart').getContext('2d');
+      barChartInstance = new Chart(ctxBar, {
+        type: 'bar',
+        data: {
+          labels: ['Strategy', 'Design', 'Transition', 'Operation', 'CSI'],
+          datasets: [
+            { label: 'Target SLA (%)', data: [90, 99.9, 96, 85, 92], backgroundColor: '#E5E7EB', borderRadius: 6, barPercentage: 0.5, categoryPercentage: 0.7 },
+            { label: 'Capaian Aktual (%)', data: [94.8, 99.92, 98.1, 88.4, 95.6], backgroundColor: ['#00AA13', '#00AA13', '#00AA13', '#00AA13', '#EE2737'], borderRadius: 6, barPercentage: 0.5, categoryPercentage: 0.7 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: { padding: { bottom: 6 } },
+          plugins: {
+            legend: { position: 'top', labels: { usePointStyle: true, padding: 14, font: { family: 'Plus Jakarta Sans', size: 11 } } }
+          },
+          scales: {
+            x: {
+              ticks: { maxRotation: 0, minRotation: 0, autoSkip: false, padding: 8, font: { family: 'Plus Jakarta Sans', size: 11, weight: '600' } },
+              grid: { display: false }
+            },
+            y: { min: 75, max: 100, ticks: { padding: 6 } }
+          }
+        }
+      });
+    }
+
+    function renderProcessFilterPills(stageKey) {
+      const items = kpiData.filter(k => k.stage === stageKey);
+      const processes = [...new Set(items.map(i => i.process))];
+      const container = document.getElementById('processFilterPills');
+      container.innerHTML = '';
+
+      document.getElementById('processCountInfo').textContent = `${processes.length} Kelompok Proses • ${items.length} KPI`;
+
+      const allBtn = document.createElement('button');
+      allBtn.type = 'button';
+      allBtn.textContent = `Semua Proses (${items.length})`;
+      allBtn.className = currentProcessFilter === 'ALL'
+        ? 'px-3 py-1.5 rounded-xl text-xs font-bold bg-gray-900 text-white transition-all'
+        : 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200 transition-all';
+      allBtn.onclick = () => selectProcessFilter(stageKey, 'ALL');
+      container.appendChild(allBtn);
+
+      processes.forEach(proc => {
+        const count = items.filter(i => i.process === proc).length;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = `${proc} (${count})`;
+        btn.className = currentProcessFilter === proc
+          ? 'px-3 py-1.5 rounded-xl text-xs font-bold bg-gojek text-white shadow-sm transition-all'
+          : 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200 transition-all';
+        btn.onclick = () => selectProcessFilter(stageKey, proc);
+        container.appendChild(btn);
+      });
+    }
+
+    function selectProcessFilter(stageKey, procName) {
+      currentProcessFilter = procName;
+      renderProcessFilterPills(stageKey);
+      renderStageBarChart(stageKey);
+      renderCategoryCards(stageKey);
+    }
+
+    function getFilteredStageItems(stageKey) {
+      const items = kpiData.filter(k => k.stage === stageKey);
+      if (currentProcessFilter === 'ALL') return items;
+      return items.filter(k => k.process === currentProcessFilter);
+    }
+
+    function renderStageBarChart(stageKey) {
+      const items = getFilteredStageItems(stageKey);
+      // Label singkat & lurus di bawah batang; nama lengkap tampil di tooltip
+      const labels = items.map(i => i.shortLabel);
+      const targetValues = items.map(i => i.targetVal);
+      const actualValues = items.map(i => i.actual);
+      const barColors = items.map(i => {
+        const passed = i.higherIsBetter ? i.actual >= i.targetVal : i.actual <= i.targetVal;
+        return passed ? '#00AA13' : '#EE2737';
+      });
+
+      const procLabel = currentProcessFilter === 'ALL' ? 'Semua Proses' : currentProcessFilter;
+      document.getElementById('stageChartTitle').textContent = `Grafik Perbandingan KPI — ${stageMeta[stageKey].title.split('(')[0].trim()} (${procLabel})`;
+
+      const ctxStage = document.getElementById('stageBarChart').getContext('2d');
+      if (stageBarChartInstance) {
+        stageBarChartInstance.destroy();
+      }
+
+      stageBarChartInstance = new Chart(ctxStage, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              label: 'Target / Batas SLA',
+              data: targetValues,
+              backgroundColor: '#E5E7EB',
+              borderRadius: 6,
+              barPercentage: 0.45,
+              categoryPercentage: 0.65
+            },
+            {
+              label: 'Capaian Aktual',
+              data: actualValues,
+              backgroundColor: barColors,
+              borderRadius: 6,
+              barPercentage: 0.45,
+              categoryPercentage: 0.65
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: { padding: { bottom: 6, left: 4, right: 4 } },
+          plugins: {
+            legend: {
+              position: 'top',
+              labels: { usePointStyle: true, padding: 14, font: { family: 'Plus Jakarta Sans', size: 12 } }
+            },
+            tooltip: {
+              callbacks: {
+                title: function(contextItems) {
+                  const idx = contextItems[0].dataIndex;
+                  return items[idx].name;
+                },
+                label: function(context) {
+                  const idx = context.dataIndex;
+                  return `${context.dataset.label}: ${context.parsed.y}${items[idx].unit}`;
+                }
+              }
+            }
+          },
+          scales: {
+            y: { beginAtZero: true, grid: { color: '#F1F5F9' }, ticks: { padding: 6 } },
+            x: {
+              grid: { display: false },
+              ticks: {
+                maxRotation: 0,
+                minRotation: 0,
+                autoSkip: false,
+                padding: 8,
+                font: { family: 'Plus Jakarta Sans', size: 11, weight: '600' }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function renderStarBreakdown() {
+      const totalVotes = Object.values(starCounts).reduce((a, b) => a + b, 0);
+      const container = document.getElementById('starBreakdownBars');
+      container.innerHTML = '';
+
+      [5, 4, 3, 2, 1].forEach(star => {
+        const count = starCounts[star];
+        const pct = totalVotes > 0 ? ((count / totalVotes) * 100).toFixed(1) : 0;
+        const barColor = star >= 4 ? 'bg-gojek' : star === 3 ? 'bg-amber-400' : 'bg-gofood';
+
+        container.insertAdjacentHTML('beforeend', `
+          <div class="flex items-center gap-2 text-xs">
+            <span class="w-8 font-bold text-gray-700 flex items-center gap-0.5">${star}★</span>
+            <div class="flex-1 bg-gray-100 h-2 rounded-full overflow-hidden">
+              <div class="${barColor} h-full rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+            </div>
+            <span class="w-12 text-right text-[11px] font-semibold text-gray-500">${pct}%</span>
+          </div>
+        `);
+      });
+    }
+
+    function filterReviews(starFilter) {
+      currentReviewFilter = starFilter;
+      document.querySelectorAll('.rev-filter-btn').forEach(btn => {
+        btn.className = 'rev-filter-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200 transition-all';
+      });
+      const activeFilterBtn = document.getElementById(`revFilter-${starFilter}`);
+      if (activeFilterBtn) {
+        activeFilterBtn.className = 'rev-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-gray-900 text-white transition-all';
+      }
+      renderCustomerReviews();
+    }
+
+    function renderCustomerReviews() {
+      const listEl = document.getElementById('customerReviewList');
+      listEl.innerHTML = '';
+
+      const filtered = customerReviews.filter(rev => {
+        if (currentReviewFilter === 'all') return true;
+        if (currentReviewFilter === 3) return rev.stars <= 3;
+        return rev.stars === currentReviewFilter;
+      });
+
+      filtered.forEach(rev => {
+        const starsHtml = '★'.repeat(rev.stars) + '☆'.repeat(5 - rev.stars);
+        const badgeColor = rev.stars >= 4 ? 'bg-gojek-light text-gojek-dark' : rev.stars === 3 ? 'bg-amber-50 text-amber-700' : 'bg-gofood-light text-gofood-dark';
+
+        listEl.insertAdjacentHTML('beforeend', `
+          <div class="p-4 rounded-xl border border-gray-100 bg-gray-50/60 hover:bg-white hover:border-gray-200 transition-all flex flex-col justify-between gap-2">
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <div class="w-7 h-7 rounded-full bg-gray-900 text-white text-[11px] font-bold flex items-center justify-center">
+                    ${rev.customer.charAt(0)}
+                  </div>
+                  <div>
+                    <p class="font-bold text-xs text-gray-900">${rev.customer}</p>
+                    <p class="text-[10px] text-gray-400">${rev.orderMenu}</p>
+                  </div>
+                </div>
+                <span class="text-xs font-extrabold text-amber-500 tracking-tight">${starsHtml}</span>
+              </div>
+              <p class="text-xs text-gray-700 mt-2.5 leading-relaxed">"${rev.comment}"</p>
+            </div>
+            <div class="flex items-center justify-between pt-2 border-t border-gray-200/60 mt-1">
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded ${badgeColor}">${rev.aspect}</span>
+              <span class="text-[10px] text-gray-400">${rev.time}</span>
+            </div>
+          </div>
+        `);
+      });
+    }
+
+    function refreshDashboardVisuals() {
+      const uptimeObj = kpiData.find(k => k.id === 'uptime');
+      const cpuObj = kpiData.find(k => k.id === 'cpu');
+      const latObj = kpiData.find(k => k.id === 'latency');
+      const mismatchObj = kpiData.find(k => k.id === 'status_mismatch');
+      const etaObj = kpiData.find(k => k.id === 'eta_acc');
+      const csatObj = kpiData.find(k => k.id === 'csat');
+
+      document.getElementById('stat-uptime').textContent = `${uptimeObj.actual}%`;
+      document.getElementById('stat-response').textContent = `${latObj.actual}s`;
+      document.getElementById('stat-eta').textContent = `${etaObj.actual}%`;
+      document.getElementById('stat-csat').textContent = `${csatObj.actual} / 5.0`;
+      document.getElementById('liveCsatPill').textContent = `Rata-rata: ${csatObj.actual} / 5.0 (1.250 Ulasan)`;
+
+      // Speedometer 1: Uptime
+      const clampedUptime = Math.max(95, Math.min(100, uptimeObj.actual));
+      const uptimeAngle = ((clampedUptime - 95) / 5) * 180 - 90;
+      document.getElementById('needle-uptime').style.transform = `rotate(${uptimeAngle}deg)`;
+      document.getElementById('gauge-val-uptime').textContent = `${uptimeObj.actual}%`;
+      const uptimeStatus = document.getElementById('gauge-status-uptime');
+      if (uptimeObj.actual >= 99.9) {
+        uptimeStatus.textContent = 'Zona Optimal (Target ≥ 99.9%)';
+        uptimeStatus.className = 'text-xs font-semibold text-gojek mt-0.5';
+      } else {
+        uptimeStatus.textContent = 'Di Bawah Target SLA (Target ≥ 99.9%)';
+        uptimeStatus.className = 'text-xs font-semibold text-gofood mt-0.5';
+      }
+
+      // Speedometer 2: CPU Utilization
+      const clampedCpu = Math.max(0, Math.min(100, cpuObj.actual));
+      const cpuAngle = (clampedCpu / 100) * 180 - 90;
+      document.getElementById('needle-cpu').style.transform = `rotate(${cpuAngle}deg)`;
+      document.getElementById('gauge-val-cpu').textContent = `${cpuObj.actual}%`;
+      const cpuStatus = document.getElementById('gauge-status-cpu');
+      if (cpuObj.actual < 70) {
+        cpuStatus.textContent = 'Kapasitas Aman (Target < 70%)';
+        cpuStatus.className = 'text-xs font-semibold text-gojek mt-0.5';
+      } else {
+        cpuStatus.textContent = 'Peringatan Beban Tinggi (≥ 70%)';
+        cpuStatus.className = 'text-xs font-semibold text-gofood mt-0.5';
+      }
+
+      // Donut: ETA Accuracy
+      document.getElementById('donut-order-val').textContent = `${etaObj.actual}%`;
+      if (donutChartInstance) {
+        donutChartInstance.data.datasets[0].data = [etaObj.actual, Math.max(0, +(100 - etaObj.actual).toFixed(2))];
+        donutChartInstance.update();
+      }
+
+      // Trend Chart
+      if (trendChartInstance) {
+        trendChartInstance.data.datasets[0].data[5] = latObj.actual;
+        trendChartInstance.data.datasets[1].data[5] = mismatchObj.actual;
+        trendChartInstance.update();
+      }
+
+      // Overview Bar Chart
+      if (barChartInstance) {
+        const portObj = kpiData.find(k => k.id === 'portfolio_val');
+        const gpsObj = kpiData.find(k => k.id === 'gps_freq');
+        const fcrObj = kpiData.find(k => k.id === 'fcr_rate');
+        barChartInstance.data.datasets[1].data = [
+          portObj.actual,
+          uptimeObj.actual,
+          gpsObj.actual,
+          fcrObj.actual,
+          (csatObj.actual / 5) * 100
+        ];
+        barChartInstance.update();
+      }
+
+      if (['strategy', 'design', 'transition', 'operation', 'csi'].includes(currentStageTab)) {
+        renderStageBarChart(currentStageTab);
+        renderCategoryCards(currentStageTab);
+      }
+    }
+
+    function switchTab(tabId) {
+      currentStageTab = tabId;
+      currentProcessFilter = 'ALL';
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        if (btn.id === 'nav-input') return;
+        btn.className = 'nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-gray-300 hover:bg-gray-800 hover:text-white transition-all';
+      });
+
+      const activeBtn = document.getElementById(`nav-${tabId}`);
+      if (activeBtn && tabId !== 'input') {
+        activeBtn.className = 'nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-gojek text-white shadow-md shadow-gojek/20 transition-all';
+      }
+
+      document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
+
+      if (tabId === 'overview') {
+        document.getElementById('tab-overview').classList.remove('hidden');
+        document.getElementById('pageTitle').textContent = 'Dashboard Utama & Ringkasan KPI';
+        document.getElementById('pageSubtitle').textContent = 'Optimalisasi Layanan Pemesanan GoFood Berbasis Pelacakan Real-Time (ITIL Lifecycle)';
+      } else if (tabId === 'input') {
+        document.getElementById('tab-input').classList.remove('hidden');
+        document.getElementById('pageTitle').textContent = 'Kelola & Input Data KPI Admin';
+        document.getElementById('pageSubtitle').textContent = 'Tambah pengukuran baru, edit log evaluasi, atau koreksi data KPI';
+        renderReportingTable();
+      } else {
+        document.getElementById('tab-category').classList.remove('hidden');
+        const meta = stageMeta[tabId];
+        document.getElementById('pageTitle').textContent = meta.title;
+        document.getElementById('pageSubtitle').textContent = meta.desc;
+        document.getElementById('catBadge').textContent = `ITIL Lifecycle • ${tabId.toUpperCase()}`;
+        document.getElementById('catHeading').textContent = meta.title;
+        document.getElementById('catDescription').textContent = meta.desc;
+
+        renderProcessFilterPills(tabId);
+        renderStageBarChart(tabId);
+        renderCategoryCards(tabId);
+
+        const reviewPanel = document.getElementById('customerReviewPanel');
+        if (tabId === 'csi') {
+          reviewPanel.classList.remove('hidden');
+          renderCustomerReviews();
+        } else {
+          reviewPanel.classList.add('hidden');
+        }
+      }
+
+      const sidebar = document.getElementById('sidebar');
+      if (!sidebar.classList.contains('-translate-x-full') && window.innerWidth < 1024) {
+        toggleMobileSidebar();
+      }
+    }
+
+    function renderCategoryCards(stageKey) {
+      const container = document.getElementById('categoryKpiGrid');
+      const items = getFilteredStageItems(stageKey);
+      container.innerHTML = '';
+
+      items.forEach(item => {
+        const isPassed = item.higherIsBetter ? item.actual >= item.targetVal : item.actual <= item.targetVal;
+        const statusBadge = isPassed
+          ? `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-gojek-light text-gojek-dark">Memenuhi Target</span>`
+          : `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-gofood-light text-gofood-dark">Perlu Perbaikan</span>`;
+
+        let pct = 80;
+        if (item.unit === '%') pct = Math.min(100, item.actual);
+        else if (item.id === 'csat') pct = (item.actual / 5) * 100;
+        else if (item.id === 'ces_score') pct = (item.actual / 7) * 100;
+        else pct = isPassed ? 88 : 45;
+
+        const barColor = isPassed ? 'bg-gojek' : 'bg-gofood';
+
+        container.insertAdjacentHTML('beforeend', `
+          <div class="bg-white p-6 rounded-2xl border border-gray-200/80 shadow-sm flex flex-col justify-between hover:border-gojek/50 transition-all">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <span class="text-[11px] font-semibold text-gray-600 bg-gray-100 px-2.5 py-1 rounded-md">${item.process}</span>
+                ${statusBadge}
+              </div>
+              <h3 class="text-base font-bold text-gray-900">${item.name}</h3>
+              <p class="text-xs text-gray-500 mt-1 leading-relaxed">${item.desc}</p>
+            </div>
+
+            <div class="mt-5 pt-4 border-t border-gray-100">
+              <div class="flex items-baseline justify-between mb-2">
+                <div>
+                  <span class="text-[11px] text-gray-400 block">Capaian Aktual</span>
+                  <span class="text-2xl font-extrabold text-gray-900">${item.actual}${item.unit}</span>
+                </div>
+                <div class="text-right">
+                  <span class="text-[11px] text-gray-400 block">Target SLA</span>
+                  <span class="text-xs font-bold text-gray-700">${item.targetText}</span>
+                </div>
+              </div>
+
+              <div class="w-full bg-gray-100 h-2 rounded-full overflow-hidden mb-4">
+                <div class="${barColor} h-full rounded-full" style="width: ${pct}%"></div>
+              </div>
+
+              <button type="button" onclick="openQuickUpdate('${item.id}')" class="w-full py-2 rounded-xl border border-gray-200 hover:bg-gray-50 text-xs font-bold text-gray-700 transition-all">
+                Edit / Input Nilai KPI
+              </button>
+            </div>
+          </div>
+        `);
+      });
+    }
+
+    function populateMetricOptions() {
+      const stage = document.getElementById('inputStage').value;
+      const metricSelect = document.getElementById('inputMetric');
+      const filtered = kpiData.filter(k => k.stage === stage);
+
+      metricSelect.innerHTML = '';
+      filtered.forEach(m => {
+        const opt = document.createElement('option');
+        opt.value = m.id;
+        opt.textContent = `[${m.process}] ${m.name} (${m.actual}${m.unit})`;
+        metricSelect.appendChild(opt);
+      });
+      updateMetricHint();
+    }
+
+    function updateMetricHint() {
+      const metricId = document.getElementById('inputMetric').value;
+      const item = kpiData.find(k => k.id === metricId);
+      if (item) {
+        document.getElementById('metricTargetHint').textContent = `Target SLA: ${item.targetText} • Proses: ${item.process}`;
+        document.getElementById('inputValue').value = item.actual;
+      }
+    }
+
+    function openQuickUpdate(metricId) {
+      const item = kpiData.find(k => k.id === metricId);
+      if (!item) return;
+      switchTab('input');
+      resetFormToNew();
+      document.getElementById('inputStage').value = item.stage;
+      populateMetricOptions();
+      document.getElementById('inputMetric').value = item.id;
+      updateMetricHint();
+    }
+
+    function startEditLog(index) {
+      const log = reportingLogs[index];
+      if (!log) return;
+      const item = kpiData.find(k => k.id === log.metricId);
+      if (!item) return;
+
+      document.getElementById('editingLogIndex').value = index;
+      document.getElementById('formModeTitle').textContent = 'Mode Edit Catatan & Nilai Log Admin';
+      document.getElementById('cancelEditBtn').classList.remove('hidden');
+      document.getElementById('submitKpiBtn').innerHTML = '<i data-lucide="check-circle" class="w-4 h-4"></i><span>Simpan Perubahan Edit</span>';
+      lucide.createIcons();
+
+      document.getElementById('inputStage').value = item.stage;
+      populateMetricOptions();
+      document.getElementById('inputMetric').value = item.id;
+      document.getElementById('inputValue').value = log.rawVal;
+      document.getElementById('inputPeriod').value = log.period;
+      document.getElementById('inputNotes').value = log.notes;
+    }
+
+    function resetFormToNew() {
+      document.getElementById('editingLogIndex').value = '-1';
+      document.getElementById('formModeTitle').textContent = 'Form Penangkapan Data KPI Admin';
+      document.getElementById('cancelEditBtn').classList.add('hidden');
+      document.getElementById('submitKpiBtn').innerHTML = '<i data-lucide="save" class="w-4 h-4"></i><span>Simpan & Perbarui Visualisasi KPI</span>';
+      document.getElementById('inputNotes').value = '';
+      lucide.createIcons();
+      updateMetricHint();
+    }
+
+    function deleteLog(index) {
+      reportingLogs.splice(index, 1);
+      renderReportingTable();
+      showToast('Log Dihapus', 'Rekaman evaluasi telah dihapus dari tabel Service Reporting.');
+    }
+
+    function handleKpiSubmit(e) {
+      e.preventDefault();
+      const editIdx = parseInt(document.getElementById('editingLogIndex').value, 10);
+      const metricId = document.getElementById('inputMetric').value;
+      const newVal = parseFloat(document.getElementById('inputValue').value);
+      const period = document.getElementById('inputPeriod').value;
+      const notes = document.getElementById('inputNotes').value.trim() || 'Evaluasi rutin oleh admin CSI.';
+
+      const item = kpiData.find(k => k.id === metricId);
+      if (!item || isNaN(newVal)) return;
+
+      item.actual = newVal;
+      const isPassed = item.higherIsBetter ? newVal >= item.targetVal : newVal <= item.targetVal;
+
+      const logEntry = {
+        metricId: item.id,
+        stage: item.stageName,
+        kpiName: item.name,
+        target: item.targetText,
+        rawVal: newVal,
+        actual: `${newVal}${item.unit}`,
+        passed: isPassed,
+        period,
+        notes
+      };
+
+      if (editIdx >= 0 && editIdx < reportingLogs.length) {
+        reportingLogs[editIdx] = logEntry;
+        showToast('Log Berhasil Diedit!', `Perubahan pada "${item.name}" telah disimpan.`);
+      } else {
+        reportingLogs.unshift(logEntry);
+        showToast('KPI Baru Disimpan!', `Nilai ${newVal}${item.unit} diterapkan ke grafik.`);
+      }
+
+      refreshDashboardVisuals();
+      renderReportingTable();
+      populateMetricOptions();
+      resetFormToNew();
+    }
+
+    function renderReportingTable() {
+      const tbody = document.getElementById('reportingTableBody');
+      document.getElementById('logCountBadge').textContent = `${reportingLogs.length} Rekaman`;
+      tbody.innerHTML = '';
+
+      reportingLogs.forEach((log, idx) => {
+        const badge = log.passed
+          ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gojek-light text-gojek-dark">Tercapai</span>`
+          : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gofood-light text-gofood-dark">Di Bawah Target</span>`;
+
+        tbody.insertAdjacentHTML('beforeend', `
+          <tr class="hover:bg-gray-50/80 transition-colors">
+            <td class="py-3 px-2.5">
+              <span class="text-[10px] font-bold text-gray-400 uppercase block">${log.stage} • ${log.period}</span>
+              <span class="font-bold text-gray-900">${log.kpiName}</span>
+            </td>
+            <td class="py-3 px-2.5 text-gray-600 font-medium">${log.target}</td>
+            <td class="py-3 px-2.5 font-extrabold text-gray-900">${log.actual}</td>
+            <td class="py-3 px-2.5">${badge}</td>
+            <td class="py-3 px-2.5 text-gray-500 max-w-[180px]">${log.notes}</td>
+            <td class="py-3 px-2.5 text-right whitespace-nowrap">
+              <button type="button" onclick="startEditLog(${idx})" class="px-2 py-1 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 font-bold text-[11px] mr-1">Edit</button>
+              <button type="button" onclick="deleteLog(${idx})" class="px-2 py-1 rounded-lg bg-gofood-light text-gofood-dark hover:bg-red-100 font-bold text-[11px]">Hapus</button>
+            </td>
+          </tr>
+        `);
+      });
+    }
+
+    function showToast(title, message) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastTitle').textContent = title;
+      document.getElementById('toastMessage').textContent = message;
+      toast.classList.remove('hidden');
+      setTimeout(() => toast.classList.add('hidden'), 3500);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initCharts();
+      renderStarBreakdown();
+      refreshDashboardVisuals();
+      populateMetricOptions();
+      renderReportingTable();
+    });
+  </script>
+</body>
+</html>
